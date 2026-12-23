@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ASCII PIXEL | Video to ASCII Art</title>
+
+<title>ASCII PIXEL | Image & Video Converter</title>
 
 <style>
 * {
@@ -14,7 +15,7 @@
 
 body {
     background: #050816;
-    color: #fff;
+    color: white;
     font-family: Arial, sans-serif;
     min-height: 100vh;
     padding: 25px 15px;
@@ -26,8 +27,8 @@ header {
 }
 
 header h1 {
-    font-size: 42px;
     color: #00eaff;
+    font-size: 42px;
     letter-spacing: 3px;
     text-shadow: 0 0 15px #00eaff55;
 }
@@ -48,6 +49,7 @@ header p {
 }
 
 .upload-box {
+    display: block;
     border: 2px dashed #00eaff66;
     border-radius: 12px;
     padding: 35px 15px;
@@ -75,6 +77,7 @@ header p {
 .upload-box p {
     color: #9baac3;
     font-size: 13px;
+    margin-top: 6px;
 }
 
 #fileInput {
@@ -86,6 +89,10 @@ header p {
     border-radius: 10px;
     overflow: hidden;
     width: 100%;
+    min-height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 #asciiCanvas {
@@ -110,7 +117,7 @@ header p {
 }
 
 button {
-    padding: 11px 22px;
+    padding: 11px 20px;
     border: none;
     border-radius: 7px;
     background: #00eaff;
@@ -168,6 +175,17 @@ input[type="range"] {
     accent-color: #00eaff;
 }
 
+.audio-settings {
+    border-top: 1px solid #26334c;
+    padding-top: 20px;
+    margin-top: 20px;
+}
+
+.audio-settings h3 {
+    color: #00eaff;
+    margin-bottom: 15px;
+}
+
 footer {
     text-align: center;
     color: #8995ad;
@@ -189,7 +207,7 @@ video {
     }
 
     button {
-        padding: 11px 16px;
+        padding: 11px 15px;
     }
 }
 </style>
@@ -199,33 +217,44 @@ video {
 
 <header>
     <h1>ASCII PIXEL</h1>
-    <p>Transform your videos into colourful ASCII art.</p>
+    <p>Transform your images and videos into colourful ASCII art.</p>
 </header>
 
 <main class="container">
 
     <label class="upload-box" for="fileInput">
         <div class="upload-icon">📁</div>
-        <h3>Upload Your Video</h3>
-        <p>Choose an MP4, WebM or other supported video</p>
-        <p>Click here to select your video</p>
+        <h3>Upload Image or Video</h3>
+        <p>Choose an image or video from your device.</p>
+        <p>Supports JPG, PNG, WEBP, MP4, WEBM and more browser-supported formats.</p>
     </label>
 
-    <input type="file" id="fileInput" accept="video/*">
+    <input
+        type="file"
+        id="fileInput"
+        accept="image/*,video/*"
+    >
 
     <div class="preview">
         <canvas id="asciiCanvas"></canvas>
     </div>
 
     <p class="status" id="status">
-        Upload a video to get started.
+        Upload an image or video to get started.
     </p>
 
     <div class="controls">
+
         <button id="playBtn" disabled>▶ Play</button>
+
         <button id="pauseBtn" disabled>⏸ Pause</button>
+
         <button id="resetBtn" disabled>↻ Reset</button>
-        <button id="downloadBtn" disabled>⬇ Download Image</button>
+
+        <button id="downloadBtn" disabled>
+            ⬇ Download Image
+        </button>
+
     </div>
 
     <section class="settings">
@@ -234,6 +263,7 @@ video {
 
         <div class="setting">
             <label for="resolution">ASCII Resolution</label>
+
             <select id="resolution">
                 <option value="60">Low</option>
                 <option value="90" selected>Medium</option>
@@ -243,16 +273,19 @@ video {
 
         <div class="setting">
             <label for="charStyle">Character Style</label>
+
             <select id="charStyle">
                 <option value=" .:-=+*#%@">Classic</option>
                 <option value=" .oO0@">Simple</option>
                 <option value=" 123456789">Numbers</option>
                 <option value=" ░▒▓█">Blocks</option>
+                <option value=" ABCDEFGHIJKLMNOPQRSTUVWXYZ">Letters</option>
             </select>
         </div>
 
         <div class="setting">
             <label for="colourMode">Colour Mode</label>
+
             <select id="colourMode">
                 <option value="original">Original Colour</option>
                 <option value="green">Matrix Green</option>
@@ -262,9 +295,36 @@ video {
 
     </section>
 
+    <section class="audio-settings">
+
+        <h3>🔊 Audio Settings</h3>
+
+        <div class="controls">
+            <button id="muteBtn" disabled>🔊 Mute</button>
+        </div>
+
+        <div class="setting">
+            <label for="volume">Volume</label>
+
+            <input
+                type="range"
+                id="volume"
+                min="0"
+                max="1"
+                step="0.05"
+                value="1"
+            >
+        </div>
+
+        <p class="status" id="audioStatus">
+            Audio is available when playing a video with sound.
+        </p>
+
+    </section>
+
 </main>
 
-<video id="video" muted playsinline preload="metadata"></video>
+<video id="video" playsinline preload="metadata"></video>
 
 <footer>
     Made with ❤️ | ASCII PIXEL
@@ -275,54 +335,110 @@ video {
 <script>
 
 const fileInput = document.getElementById("fileInput");
+
 const video = document.getElementById("video");
+
 const canvas = document.getElementById("asciiCanvas");
 const ctx = canvas.getContext("2d");
 
 const statusText = document.getElementById("status");
+const audioStatus = document.getElementById("audioStatus");
 
 const playBtn = document.getElementById("playBtn");
 const pauseBtn = document.getElementById("pauseBtn");
 const resetBtn = document.getElementById("resetBtn");
 const downloadBtn = document.getElementById("downloadBtn");
+const muteBtn = document.getElementById("muteBtn");
+
+const volume = document.getElementById("volume");
 
 const resolution = document.getElementById("resolution");
 const charStyle = document.getElementById("charStyle");
 const colourMode = document.getElementById("colourMode");
 
-let videoURL = null;
+let mediaType = null;
+let image = null;
+let mediaURL = null;
+
 let playing = false;
 let animationId = null;
+
 let columns = 90;
 let rows = 50;
-let cellW = 8;
-let cellH = 12;
 
-function setStatus(message) {
-    statusText.textContent = message;
+const CELL_W = 8;
+const CELL_H = 12;
+
+
+// STOP ANIMATION
+
+function stopAnimation() {
+
+    playing = false;
+
+    cancelAnimationFrame(animationId);
+
 }
+
+
+// CANVAS SIZE
 
 function updateCanvasSize() {
 
-    if (!video.videoWidth || !video.videoHeight) return;
+    let width;
+    let height;
+
+    if (mediaType === "video") {
+
+        width = video.videoWidth;
+        height = video.videoHeight;
+
+    } else if (mediaType === "image" && image) {
+
+        width = image.naturalWidth;
+        height = image.naturalHeight;
+
+    } else {
+
+        return;
+
+    }
+
+    if (!width || !height) return;
 
     columns = Number(resolution.value);
 
-    rows = Math.max(1, Math.round(
-        columns * video.videoHeight / video.videoWidth *
-        cellW / cellH
-    ));
+    rows = Math.max(
+        1,
+        Math.round(
+            columns * height / width * CELL_W / CELL_H
+        )
+    );
 
-    canvas.width = columns * cellW;
-    canvas.height = rows * cellH;
+    canvas.width = columns * CELL_W;
+    canvas.height = rows * CELL_H;
 
     ctx.font = "bold 10px monospace";
     ctx.textBaseline = "top";
+
 }
+
+
+// DRAW ASCII
 
 function drawASCII() {
 
-    if (video.readyState < 2) return;
+    if (!mediaType) return;
+
+    if (
+        mediaType === "video" &&
+        video.readyState < 2
+    ) return;
+
+    if (
+        mediaType === "image" &&
+        (!image || !image.complete)
+    ) return;
 
     const tempCanvas = document.createElement("canvas");
 
@@ -333,18 +449,48 @@ function drawASCII() {
         willReadFrequently: true
     });
 
-    tempCtx.drawImage(video, 0, 0, columns, rows);
+    if (mediaType === "video") {
+
+        tempCtx.drawImage(
+            video,
+            0,
+            0,
+            columns,
+            rows
+        );
+
+    } else {
+
+        tempCtx.drawImage(
+            image,
+            0,
+            0,
+            columns,
+            rows
+        );
+
+    }
 
     const imageData = tempCtx.getImageData(
-        0, 0, columns, rows
+        0,
+        0,
+        columns,
+        rows
     );
 
     const pixels = imageData.data;
+
     const chars = charStyle.value;
     const mode = colourMode.value;
 
     ctx.fillStyle = "#000";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
 
     for (let y = 0; y < rows; y++) {
 
@@ -363,7 +509,9 @@ function drawASCII() {
 
             const charIndex = Math.min(
                 chars.length - 1,
-                Math.floor(brightness / 256 * chars.length)
+                Math.floor(
+                    brightness / 256 * chars.length
+                )
             );
 
             const character = chars[charIndex];
@@ -371,23 +519,35 @@ function drawASCII() {
             if (character === " ") continue;
 
             if (mode === "green") {
-                ctx.fillStyle = `rgb(0,${Math.max(50, brightness)},0)`;
-            }
-            else if (mode === "white") {
+
+                ctx.fillStyle =
+                    `rgb(0,${Math.max(50, brightness)},0)`;
+
+            } else if (mode === "white") {
+
                 ctx.fillStyle = "#ffffff";
-            }
-            else {
-                ctx.fillStyle = `rgb(${r},${g},${b})`;
+
+            } else {
+
+                ctx.fillStyle =
+                    `rgb(${r},${g},${b})`;
+
             }
 
             ctx.fillText(
                 character,
-                x * cellW,
-                y * cellH
+                x * CELL_W,
+                y * CELL_H
             );
+
         }
+
     }
+
 }
+
+
+// ANIMATION LOOP
 
 function renderLoop() {
 
@@ -395,29 +555,16 @@ function renderLoop() {
 
     drawASCII();
 
-    animationId = requestAnimationFrame(renderLoop);
-}
+    if (playing) {
 
-function stopAnimation() {
+        animationId = requestAnimationFrame(renderLoop);
 
-    playing = false;
-    cancelAnimationFrame(animationId);
-
-}
-
-function startAnimation() {
-
-    if (!video.src || video.readyState < 2) {
-        setStatus("Please wait for the video to load.");
-        return;
     }
 
-    stopAnimation();
-
-    playing = true;
-    renderLoop();
-
 }
+
+
+// UPLOAD FILE
 
 fileInput.addEventListener("change", () => {
 
@@ -425,34 +572,104 @@ fileInput.addEventListener("change", () => {
 
     if (!file) return;
 
-    if (!file.type.startsWith("video/")) {
-        setStatus("Please select a valid video file.");
+    if (
+        !file.type.startsWith("image/") &&
+        !file.type.startsWith("video/")
+    ) {
+
+        statusText.textContent =
+            "Please select a valid image or video.";
+
         fileInput.value = "";
+
         return;
+
     }
 
     stopAnimation();
+
     video.pause();
 
-    if (videoURL) {
-        URL.revokeObjectURL(videoURL);
-    }
-
-    videoURL = URL.createObjectURL(file);
-
-    video.src = videoURL;
+    video.removeAttribute("src");
     video.load();
 
-    setStatus("Loading " + file.name + "...");
+    image = null;
+
+    if (mediaURL) {
+
+        URL.revokeObjectURL(mediaURL);
+
+    }
+
+    mediaURL = URL.createObjectURL(file);
 
     playBtn.disabled = true;
     pauseBtn.disabled = true;
     resetBtn.disabled = true;
     downloadBtn.disabled = true;
+    muteBtn.disabled = true;
+
+    if (file.type.startsWith("video/")) {
+
+        mediaType = "video";
+
+        video.src = mediaURL;
+        video.muted = false;
+        video.volume = Number(volume.value);
+
+        video.load();
+
+        audioStatus.textContent =
+            "Video audio is ready when playback starts.";
+
+        statusText.textContent =
+            "Loading video: " + file.name;
+
+    } else {
+
+        mediaType = "image";
+
+        image = new Image();
+
+        image.onload = () => {
+
+            updateCanvasSize();
+
+            drawASCII();
+
+            playBtn.disabled = true;
+            pauseBtn.disabled = true;
+            resetBtn.disabled = true;
+
+            downloadBtn.disabled = false;
+
+            statusText.textContent =
+                "Image converted successfully!";
+
+            audioStatus.textContent =
+                "Audio is not available for images.";
+
+        };
+
+        image.onerror = () => {
+
+            statusText.textContent =
+                "Unable to load this image.";
+
+        };
+
+        image.src = mediaURL;
+
+    }
 
 });
 
+
+// VIDEO READY
+
 video.addEventListener("loadedmetadata", () => {
+
+    if (mediaType !== "video") return;
 
     updateCanvasSize();
 
@@ -460,42 +677,61 @@ video.addEventListener("loadedmetadata", () => {
     pauseBtn.disabled = false;
     resetBtn.disabled = false;
     downloadBtn.disabled = false;
+    muteBtn.disabled = false;
 
-    setStatus("Video loaded! Press Play to start.");
+    drawASCII();
+
+    statusText.textContent =
+        "Video ready! Press Play.";
 
 });
 
 video.addEventListener("loadeddata", () => {
 
-    drawASCII();
+    if (mediaType === "video") {
+
+        drawASCII();
+
+    }
 
 });
 
-video.addEventListener("error", () => {
 
-    setStatus("Unable to load video. Try another video format.");
-
-});
+// PLAY
 
 playBtn.addEventListener("click", async () => {
+
+    if (mediaType !== "video") return;
 
     try {
 
         await video.play();
 
-        startAnimation();
+        stopAnimation();
 
-        setStatus("ASCII animation playing!");
+        playing = true;
+
+        renderLoop();
+
+        statusText.textContent =
+            "ASCII animation playing!";
+
+        audioStatus.textContent =
+            "Video audio playing.";
 
     } catch (error) {
 
-        setStatus("Playback failed. Try another video.");
-
         console.error(error);
+
+        statusText.textContent =
+            "Playback failed. Try again.";
 
     }
 
 });
+
+
+// PAUSE
 
 pauseBtn.addEventListener("click", () => {
 
@@ -505,9 +741,16 @@ pauseBtn.addEventListener("click", () => {
 
     drawASCII();
 
-    setStatus("Animation paused.");
+    statusText.textContent =
+        "Animation paused.";
+
+    audioStatus.textContent =
+        "Audio paused.";
 
 });
+
+
+// RESET
 
 resetBtn.addEventListener("click", () => {
 
@@ -519,13 +762,77 @@ resetBtn.addEventListener("click", () => {
 
     drawASCII();
 
-    setStatus("Video reset. Press Play to start again.");
+    statusText.textContent =
+        "Video reset. Press Play to start.";
+
+    audioStatus.textContent =
+        "Audio reset.";
 
 });
 
+
+// MUTE / UNMUTE
+
+muteBtn.addEventListener("click", () => {
+
+    video.muted = !video.muted;
+
+    muteBtn.textContent = video.muted
+        ? "🔇 Unmute"
+        : "🔊 Mute";
+
+    audioStatus.textContent = video.muted
+        ? "Audio muted."
+        : "Audio enabled.";
+
+});
+
+
+// VOLUME CONTROL
+
+volume.addEventListener("input", () => {
+
+    video.volume = Number(volume.value);
+
+    if (video.volume === 0) {
+
+        video.muted = true;
+
+    } else {
+
+        video.muted = false;
+
+    }
+
+    muteBtn.textContent = video.muted
+        ? "🔇 Unmute"
+        : "🔊 Mute";
+
+});
+
+
+// VIDEO ENDS
+
+video.addEventListener("ended", () => {
+
+    stopAnimation();
+
+    drawASCII();
+
+    statusText.textContent =
+        "Video finished.";
+
+    audioStatus.textContent =
+        "Audio finished.";
+
+});
+
+
+// SETTINGS
+
 function updateSettings() {
 
-    if (!video.videoWidth) return;
+    if (!mediaType) return;
 
     updateCanvasSize();
 
@@ -534,12 +841,17 @@ function updateSettings() {
 }
 
 resolution.addEventListener("change", updateSettings);
+
 charStyle.addEventListener("change", updateSettings);
+
 colourMode.addEventListener("change", updateSettings);
+
+
+// DOWNLOAD ASCII IMAGE
 
 downloadBtn.addEventListener("click", () => {
 
-    if (!video.videoWidth) return;
+    if (!mediaType) return;
 
     drawASCII();
 
@@ -553,12 +865,19 @@ downloadBtn.addEventListener("click", () => {
 
 });
 
+
+// CLEANUP
+
 window.addEventListener("beforeunload", () => {
 
     stopAnimation();
 
-    if (videoURL) {
-        URL.revokeObjectURL(videoURL);
+    video.pause();
+
+    if (mediaURL) {
+
+        URL.revokeObjectURL(mediaURL);
+
     }
 
 });
