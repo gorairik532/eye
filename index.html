@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -110,6 +111,7 @@ header p {
     color: #00eaff;
     margin: 15px 0;
     font-size: 13px;
+    overflow-wrap: anywhere;
 }
 
 .controls {
@@ -146,7 +148,8 @@ button:disabled {
     padding-top: 22px;
 }
 
-.settings h3 {
+.settings h3,
+.audio-settings h3 {
     color: #00eaff;
     margin-bottom: 18px;
 }
@@ -162,7 +165,8 @@ button:disabled {
     font-size: 14px;
 }
 
-select, input[type="range"] {
+select,
+input[type="range"] {
     width: 100%;
     max-width: 350px;
 }
@@ -183,11 +187,6 @@ input[type="range"] {
     border-top: 1px solid #26334c;
     padding-top: 20px;
     margin-top: 20px;
-}
-
-.audio-settings h3 {
-    color: #00eaff;
-    margin-bottom: 15px;
 }
 
 footer {
@@ -230,7 +229,7 @@ video {
         <div class="upload-icon">📁</div>
         <h3>Upload Image or Video</h3>
         <p>Choose an image or video from your device.</p>
-        <p>Supports JPG, PNG, WEBP, MP4, WEBM and more browser-supported formats.</p>
+        <p>Supports JPG, PNG, WEBP, MP4, WEBM and other browser-supported formats.</p>
     </label>
 
     <input type="file" id="fileInput" accept="image/*,video/*">
@@ -381,7 +380,11 @@ const CELL_H = 12;
 
 function stopAnimation() {
     playing = false;
-    cancelAnimationFrame(animationId);
+
+    if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+    }
 }
 
 
@@ -440,9 +443,13 @@ function drawASCII() {
 
     if (!mediaType) return;
 
-    if (mediaType === "video" && video.readyState < 2) return;
+    if (mediaType === "video" && video.readyState < 2) {
+        return;
+    }
 
-    if (mediaType === "image" && (!image || !image.complete)) return;
+    if (mediaType === "image" && (!image || !image.complete)) {
+        return;
+    }
 
     const tempCanvas = document.createElement("canvas");
 
@@ -453,63 +460,72 @@ function drawASCII() {
         willReadFrequently: true
     });
 
-    if (mediaType === "video") {
-        tempCtx.drawImage(video, 0, 0, columns, rows);
-    } else {
-        tempCtx.drawImage(image, 0, 0, columns, rows);
-    }
+    if (!tempCtx) return;
 
-    const imageData = tempCtx.getImageData(
-        0, 0, columns, rows
-    );
+    try {
 
-    const pixels = imageData.data;
-
-    const chars = charStyle.value;
-    const mode = colourMode.value;
-
-    ctx.fillStyle = "#000";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    for (let y = 0; y < rows; y++) {
-
-        for (let x = 0; x < columns; x++) {
-
-            const i = (y * columns + x) * 4;
-
-            const r = pixels[i];
-            const g = pixels[i + 1];
-            const b = pixels[i + 2];
-
-            const brightness =
-                0.299 * r +
-                0.587 * g +
-                0.114 * b;
-
-            const charIndex = Math.min(
-                chars.length - 1,
-                Math.floor(brightness / 256 * chars.length)
-            );
-
-            const character = chars[charIndex];
-
-            if (character === " ") continue;
-
-            if (mode === "green") {
-                ctx.fillStyle =
-                    `rgb(0,${Math.max(50, brightness)},0)`;
-            } else if (mode === "white") {
-                ctx.fillStyle = "#ffffff";
-            } else {
-                ctx.fillStyle = `rgb(${r},${g},${b})`;
-            }
-
-            ctx.fillText(
-                character,
-                x * CELL_W,
-                y * CELL_H
-            );
+        if (mediaType === "video") {
+            tempCtx.drawImage(video, 0, 0, columns, rows);
+        } else {
+            tempCtx.drawImage(image, 0, 0, columns, rows);
         }
+
+        const imageData = tempCtx.getImageData(
+            0, 0, columns, rows
+        );
+
+        const pixels = imageData.data;
+
+        const chars = charStyle.value;
+        const mode = colourMode.value;
+
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        for (let y = 0; y < rows; y++) {
+
+            for (let x = 0; x < columns; x++) {
+
+                const i = (y * columns + x) * 4;
+
+                const r = pixels[i];
+                const g = pixels[i + 1];
+                const b = pixels[i + 2];
+
+                const brightness =
+                    0.299 * r +
+                    0.587 * g +
+                    0.114 * b;
+
+                const charIndex = Math.min(
+                    chars.length - 1,
+                    Math.floor(brightness / 256 * chars.length)
+                );
+
+                const character = chars[charIndex];
+
+                if (character === " ") continue;
+
+                if (mode === "green") {
+                    ctx.fillStyle =
+                        `rgb(0,${Math.max(50, brightness)},0)`;
+                } else if (mode === "white") {
+                    ctx.fillStyle = "#ffffff";
+                } else {
+                    ctx.fillStyle = `rgb(${r},${g},${b})`;
+                }
+
+                ctx.fillText(
+                    character,
+                    x * CELL_W,
+                    y * CELL_H
+                );
+            }
+        }
+
+    } catch (error) {
+        console.error("ASCII drawing error:", error);
+        statusText.textContent = "Unable to convert this file.";
     }
 }
 
@@ -536,7 +552,6 @@ async function startVideo() {
 
     try {
 
-        video.muted = false;
         await video.play();
 
         stopAnimation();
@@ -544,24 +559,23 @@ async function startVideo() {
         playing = true;
         renderLoop();
 
-        statusText.textContent =
-            "ASCII video playing!";
+        statusText.textContent = "ASCII video playing!";
 
-        audioStatus.textContent =
-            "Original video audio enabled.";
+        audioStatus.textContent = video.muted
+            ? "Video is playing without sound."
+            : "Original video audio enabled.";
 
     } catch (error) {
 
         console.error(error);
 
         statusText.textContent =
-            "Browser blocked autoplay. Press Play to start.";
+            "Autoplay was blocked. Press Play to start.";
 
         audioStatus.textContent =
-            "Press Play to enable video and sound.";
+            "Press Play to start the video and audio.";
 
     }
-
 }
 
 
@@ -573,10 +587,10 @@ fileInput.addEventListener("change", () => {
 
     if (!file) return;
 
-    if (
-        !file.type.startsWith("image/") &&
-        !file.type.startsWith("video/")
-    ) {
+    const isImage = file.type.startsWith("image/");
+    const isVideo = file.type.startsWith("video/");
+
+    if (!isImage && !isVideo) {
 
         statusText.textContent =
             "Please select a valid image or video.";
@@ -595,6 +609,7 @@ fileInput.addEventListener("change", () => {
 
     if (mediaURL) {
         URL.revokeObjectURL(mediaURL);
+        mediaURL = null;
     }
 
     mediaURL = URL.createObjectURL(file);
@@ -605,7 +620,10 @@ fileInput.addEventListener("change", () => {
     downloadBtn.disabled = true;
     muteBtn.disabled = true;
 
-    if (file.type.startsWith("video/")) {
+    canvas.width = 0;
+    canvas.height = 0;
+
+    if (isVideo) {
 
         mediaType = "video";
         updateDownloadButton();
@@ -617,18 +635,21 @@ fileInput.addEventListener("change", () => {
 
         muteBtn.textContent = "🔊 Mute";
 
-        video.load();
-
         audioStatus.textContent =
             "Original video audio is enabled.";
 
         statusText.textContent =
             "Loading video: " + file.name;
 
+        video.load();
+
     } else {
 
         mediaType = "image";
         updateDownloadButton();
+
+        statusText.textContent =
+            "Loading image: " + file.name;
 
         image = new Image();
 
@@ -652,8 +673,10 @@ fileInput.addEventListener("change", () => {
         };
 
         image.onerror = () => {
+
             statusText.textContent =
-                "Unable to load this image.";
+                "Unable to load this image. Try another file.";
+
         };
 
         image.src = mediaURL;
@@ -662,7 +685,7 @@ fileInput.addEventListener("change", () => {
 });
 
 
-// VIDEO READY - AUTOMATIC PLAY
+// VIDEO READY
 
 video.addEventListener("loadedmetadata", () => {
 
@@ -676,17 +699,38 @@ video.addEventListener("loadedmetadata", () => {
     downloadBtn.disabled = false;
     muteBtn.disabled = false;
 
+    statusText.textContent = "Video loaded. Starting playback...";
+
+});
+
+
+// VIDEO FIRST FRAME READY
+
+video.addEventListener("loadeddata", () => {
+
+    if (mediaType !== "video") return;
+
+    updateCanvasSize();
     drawASCII();
 
     startVideo();
 
 });
 
-video.addEventListener("loadeddata", () => {
 
-    if (mediaType === "video") {
-        drawASCII();
-    }
+// VIDEO ERROR
+
+video.addEventListener("error", () => {
+
+    if (mediaType !== "video") return;
+
+    stopAnimation();
+
+    statusText.textContent =
+        "Unable to play this video format. Try MP4 or WEBM.";
+
+    audioStatus.textContent =
+        "This video format may not be supported by your browser.";
 
 });
 
@@ -697,29 +741,7 @@ playBtn.addEventListener("click", async () => {
 
     if (mediaType !== "video" || isRecording) return;
 
-    try {
-
-        await video.play();
-
-        stopAnimation();
-
-        playing = true;
-        renderLoop();
-
-        statusText.textContent =
-            "ASCII animation playing!";
-
-        audioStatus.textContent =
-            video.muted ? "Audio muted." : "Audio enabled.";
-
-    } catch (error) {
-
-        console.error(error);
-
-        statusText.textContent =
-            "Playback failed. Try again.";
-
-    }
+    await startVideo();
 
 });
 
@@ -736,11 +758,8 @@ pauseBtn.addEventListener("click", () => {
 
     drawASCII();
 
-    statusText.textContent =
-        "Animation paused.";
-
-    audioStatus.textContent =
-        "Audio paused.";
+    statusText.textContent = "Animation paused.";
+    audioStatus.textContent = "Audio paused.";
 
 });
 
@@ -762,8 +781,7 @@ resetBtn.addEventListener("click", () => {
     statusText.textContent =
         "Video reset. Press Play to start.";
 
-    audioStatus.textContent =
-        "Video reset.";
+    audioStatus.textContent = "Video reset.";
 
 });
 
@@ -845,12 +863,23 @@ function downloadASCIIImage() {
 
     drawASCII();
 
-    const link = document.createElement("a");
+    try {
 
-    link.download = "ascii-pixel-art.png";
-    link.href = canvas.toDataURL("image/png");
+        const link = document.createElement("a");
 
-    link.click();
+        link.download = "ascii-pixel-art.png";
+        link.href = canvas.toDataURL("image/png");
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+    } catch (error) {
+
+        console.error(error);
+        statusText.textContent = "Unable to download the image.";
+
+    }
 
 }
 
@@ -859,7 +888,7 @@ function downloadASCIIImage() {
 
 async function downloadASCIIVideo() {
 
-    if (isRecording) return;
+    if (isRecording || mediaType !== "video") return;
 
     if (
         !canvas.captureStream ||
@@ -869,21 +898,17 @@ async function downloadASCIIVideo() {
         statusText.textContent =
             "Video recording is not supported by this browser.";
 
-        audioStatus.textContent =
-            "Try an updated browser supporting MediaRecorder.";
-
         return;
     }
 
-    let canvasStream;
-    let sourceStream;
-    let recorder;
-    let combinedStream;
+    let canvasStream = null;
+    let sourceStream = null;
+    let combinedStream = null;
+    let recorder = null;
 
-    const wasPlaying = !video.paused;
-    const originalMuted = video.muted;
     const originalLoop = video.loop;
-    const originalTime = video.currentTime;
+    const originalMuted = video.muted;
+    const originalVolume = video.volume;
 
     isRecording = true;
 
@@ -893,10 +918,10 @@ async function downloadASCIIVideo() {
     resetBtn.disabled = true;
     muteBtn.disabled = true;
 
-    downloadBtn.textContent = "Recording ASCII Video...";
+    downloadBtn.textContent = "Recording Video...";
 
     statusText.textContent =
-        "Preparing your ASCII video download...";
+        "Recording your ASCII video. Please wait...";
 
     try {
 
@@ -904,9 +929,8 @@ async function downloadASCIIVideo() {
         stopAnimation();
 
         video.loop = false;
-        video.muted = false;
 
-        // Reset video to the beginning.
+        // Go back to the beginning.
 
         if (video.currentTime !== 0) {
 
@@ -936,13 +960,14 @@ async function downloadASCIIVideo() {
 
         }
 
+        updateCanvasSize();
         drawASCII();
 
-        // Capture ASCII canvas.
+        // Capture the ASCII canvas.
 
         canvasStream = canvas.captureStream(30);
 
-        // Capture original audio when supported.
+        // Capture original video audio if browser supports it.
 
         let audioTracks = [];
 
@@ -958,12 +983,14 @@ async function downloadASCIIVideo() {
 
         }
 
+        video.muted = false;
+
         combinedStream = new MediaStream([
             ...canvasStream.getVideoTracks(),
             ...audioTracks
         ]);
 
-        // Choose a supported recording format.
+        // Find a supported recording format.
 
         const supportedTypes = [
             "video/webm;codecs=vp9,opus",
@@ -1005,3 +1032,161 @@ async function downloadASCIIVideo() {
                     new Blob(chunks, {
                         type: recorder.mimeType || "video/webm"
                     })
+                );
+
+            };
+
+            recorder.onerror = event => {
+                reject(event.error || new Error("Recording failed."));
+            };
+
+        });
+
+        // Start recording.
+
+        recorder.start(250);
+
+        await video.play();
+
+        playing = true;
+        renderLoop();
+
+        // Stop recording when the original video ends.
+
+        await new Promise((resolve, reject) => {
+
+            const onEnded = () => {
+                cleanup();
+                resolve();
+            };
+
+            const onError = () => {
+                cleanup();
+                reject(new Error("Video playback failed during recording."));
+            };
+
+            const cleanup = () => {
+                video.removeEventListener("ended", onEnded);
+                video.removeEventListener("error", onError);
+            };
+
+            video.addEventListener("ended", onEnded);
+            video.addEventListener("error", onError);
+
+        });
+
+        stopAnimation();
+        video.pause();
+
+        if (recorder.state !== "inactive") {
+            recorder.stop();
+        }
+
+        const blob = await recordingFinished;
+
+        if (!blob.size) {
+            throw new Error("The recorded video is empty.");
+        }
+
+        const downloadURL = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = downloadURL;
+        link.download = "ascii-pixel-video.webm";
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        setTimeout(() => {
+            URL.revokeObjectURL(downloadURL);
+        }, 60000);
+
+        statusText.textContent =
+            "ASCII video downloaded successfully!";
+
+        audioStatus.textContent =
+            audioTracks.length
+            ? "Original audio included when supported."
+            : "Video downloaded. Original audio capture was not supported by this browser.";
+
+    } catch (error) {
+
+        console.error("Video download error:", error);
+
+        if (recorder && recorder.state !== "inactive") {
+            recorder.stop();
+        }
+
+        statusText.textContent =
+            "Video download failed. Try again or use another browser.";
+
+    } finally {
+
+        stopAnimation();
+
+        video.pause();
+
+        if (canvasStream) {
+            canvasStream.getTracks().forEach(track => track.stop());
+        }
+
+        if (sourceStream) {
+            sourceStream.getTracks().forEach(track => track.stop());
+        }
+
+        if (combinedStream) {
+            combinedStream.getTracks().forEach(track => track.stop());
+        }
+
+        video.loop = originalLoop;
+        video.muted = originalMuted;
+        video.volume = originalVolume;
+
+        isRecording = false;
+
+        playBtn.disabled = false;
+        pauseBtn.disabled = false;
+        resetBtn.disabled = false;
+        muteBtn.disabled = false;
+        downloadBtn.disabled = false;
+
+        downloadBtn.textContent = "⬇ Download Video";
+
+        drawASCII();
+
+    }
+
+}
+
+
+// DOWNLOAD BUTTON
+
+downloadBtn.addEventListener("click", () => {
+
+    if (mediaType === "image") {
+        downloadASCIIImage();
+    } else if (mediaType === "video") {
+        downloadASCIIVideo();
+    }
+
+});
+
+
+// CLEAN UP
+
+window.addEventListener("beforeunload", () => {
+
+    stopAnimation();
+
+    if (mediaURL) {
+        URL.revokeObjectURL(mediaURL);
+    }
+
+});
+
+</script>
+
+</body>
+</html>
