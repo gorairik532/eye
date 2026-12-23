@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Ascii Pixel | Colourful ASCII Animation</title>
+
+<title>ASCII PIXEL | Colourful ASCII Art</title>
 
 <style>
 * {
@@ -14,46 +15,46 @@
 
 body {
     background: #050816;
-    color: #ffffff;
+    color: white;
     font-family: Arial, sans-serif;
     min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 25px;
+    padding: 30px 15px;
+    text-align: center;
 }
 
 h1 {
-    color: #00e5ff;
-    font-size: 36px;
-    margin-bottom: 10px;
-    text-align: center;
+    color: #00eaff;
+    font-size: 38px;
+    margin: 20px 0 10px;
 }
 
 .subtitle {
     color: #a0abc2;
     margin-bottom: 30px;
-    text-align: center;
 }
 
 .container {
-    width: 100%;
-    max-width: 1100px;
+    max-width: 1000px;
+    margin: auto;
     background: #0d1428;
+    padding: 20px;
     border: 1px solid #173b55;
     border-radius: 15px;
-    padding: 20px;
-    text-align: center;
-    box-shadow: 0 0 25px rgba(0, 229, 255, 0.12);
+    box-shadow: 0 0 25px #00eaff18;
 }
 
 #asciiCanvas {
+    display: block;
     width: 100%;
     height: auto;
-    display: block;
-    background: #000;
+    background: black;
     border-radius: 8px;
+}
+
+#status {
+    color: #00eaff;
+    margin: 15px 0;
+    font-size: 14px;
 }
 
 .controls {
@@ -65,11 +66,11 @@ h1 {
 }
 
 button {
-    background: #00e5ff;
-    color: #050816;
+    padding: 12px 30px;
     border: none;
-    padding: 12px 25px;
     border-radius: 7px;
+    background: #00eaff;
+    color: #050816;
     font-weight: bold;
     cursor: pointer;
 }
@@ -79,15 +80,14 @@ button:hover {
     color: white;
 }
 
-.info {
-    color: #a0abc2;
-    margin-top: 20px;
-    font-size: 13px;
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 footer {
+    color: #8995ad;
     margin-top: 30px;
-    color: #78849c;
     font-size: 13px;
 }
 
@@ -102,26 +102,24 @@ video {
 <h1>ASCII PIXEL</h1>
 
 <p class="subtitle">
-    Turning Pixels Into Colourful Characters
+Turning Pixels Into Colourful Characters
 </p>
 
 <div class="container">
 
     <canvas id="asciiCanvas"></canvas>
 
-    <div class="controls">
-        <button id="playBtn">Play</button>
-        <button id="pauseBtn">Pause</button>
-    </div>
+    <p id="status">Loading video...</p>
 
-    <p class="info">
-        Powered by HTML, CSS and JavaScript
-    </p>
+    <div class="controls">
+        <button id="playBtn" disabled>▶ Play</button>
+        <button id="pauseBtn" disabled>⏸ Pause</button>
+    </div>
 
 </div>
 
 <video id="video" muted loop playsinline preload="auto">
-    <source src="eye.mp4" type="video/mp4">
+    <source src="./eye.mp4" type="video/mp4">
 </video>
 
 <footer>
@@ -132,18 +130,21 @@ video {
 
 const video = document.getElementById("video");
 const canvas = document.getElementById("asciiCanvas");
-const ctx = canvas.getContext("2d", {
-    alpha: false
-});
+const ctx = canvas.getContext("2d");
+
+const statusText = document.getElementById("status");
+const playBtn = document.getElementById("playBtn");
+const pauseBtn = document.getElementById("pauseBtn");
 
 const ASCII_CHARS = " .:-=+*#%@";
-const COLS = 110;
 
-let rows = 50;
-let cellW = 8;
-let cellH = 12;
-let animationId = null;
+const COLS = 90;
+const CELL_W = 8;
+const CELL_H = 12;
+
+let ROWS = 0;
 let playing = false;
+let animationId = null;
 
 function setupCanvas() {
 
@@ -152,21 +153,21 @@ function setupCanvas() {
 
     if (!width || !height) return;
 
-    const fontSize = 10;
-
-    cellW = 8;
-    cellH = 12;
-
-    rows = Math.max(
-        1,
-        Math.round(COLS * height / width * cellW / cellH)
+    ROWS = Math.round(
+        COLS * height / width * CELL_W / CELL_H
     );
 
-    canvas.width = COLS * cellW;
-    canvas.height = rows * cellH;
+    canvas.width = COLS * CELL_W;
+    canvas.height = ROWS * CELL_H;
 
-    ctx.font = `bold ${fontSize}px monospace`;
+    ctx.font = "bold 10px monospace";
     ctx.textBaseline = "top";
+
+    playBtn.disabled = false;
+    pauseBtn.disabled = false;
+
+    statusText.textContent = "Video ready! Press Play.";
+
 }
 
 function renderASCII() {
@@ -178,7 +179,7 @@ function renderASCII() {
         const tempCanvas = document.createElement("canvas");
 
         tempCanvas.width = COLS;
-        tempCanvas.height = rows;
+        tempCanvas.height = ROWS;
 
         const tempCtx = tempCanvas.getContext("2d", {
             willReadFrequently: true
@@ -189,22 +190,22 @@ function renderASCII() {
             0,
             0,
             COLS,
-            rows
+            ROWS
         );
 
         const imageData = tempCtx.getImageData(
             0,
             0,
             COLS,
-            rows
+            ROWS
         );
 
         const pixels = imageData.data;
 
-        ctx.fillStyle = "#000000";
+        ctx.fillStyle = "#000";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        for (let y = 0; y < rows; y++) {
+        for (let y = 0; y < ROWS; y++) {
 
             for (let x = 0; x < COLS; x++) {
 
@@ -232,51 +233,90 @@ function renderASCII() {
 
                     ctx.fillText(
                         character,
-                        x * cellW,
-                        y * cellH
+                        x * CELL_W,
+                        y * CELL_H
                     );
+
                 }
             }
         }
     }
 
-    animationId = requestAnimationFrame(renderASCII);
+    if (playing) {
+        animationId = requestAnimationFrame(renderASCII);
+    }
 }
 
-document.getElementById("playBtn").addEventListener("click", async () => {
-
-    if (!video.videoWidth) {
-        await new Promise(resolve => {
-            video.addEventListener("loadedmetadata", resolve, {
-                once: true
-            });
-        });
-        setupCanvas();
-    }
+playBtn.addEventListener("click", async () => {
 
     try {
+
+        if (video.readyState < 2) {
+            statusText.textContent = "Loading video...";
+            await new Promise((resolve, reject) => {
+
+                video.addEventListener("canplay", resolve, {
+                    once: true
+                });
+
+                video.addEventListener("error", reject, {
+                    once: true
+                });
+
+                video.load();
+
+            });
+        }
+
+        if (!ROWS) {
+            setupCanvas();
+        }
+
         await video.play();
+
         playing = true;
 
         cancelAnimationFrame(animationId);
+
+        statusText.textContent = "ASCII animation playing!";
+
         renderASCII();
 
     } catch (error) {
-        console.error("Video playback failed:", error);
+
+        console.error(error);
+
+        statusText.textContent =
+            "Video failed to load. Check eye.mp4 location.";
+
     }
+
 });
 
-document.getElementById("pauseBtn").addEventListener("click", () => {
+pauseBtn.addEventListener("click", () => {
 
     video.pause();
+
     playing = false;
 
     cancelAnimationFrame(animationId);
+
+    statusText.textContent = "Animation paused.";
+
 });
 
+video.addEventListener("loadedmetadata", setupCanvas);
+
 video.addEventListener("error", () => {
-    console.error("Could not load eye.mp4. Check the video filename and path.");
+
+    statusText.textContent =
+        "ERROR: eye.mp4 not found or could not be loaded.";
+
+    console.error(video.error);
+
 });
+
+video.load();
 
 </script>
 
