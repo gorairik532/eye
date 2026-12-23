@@ -48,15 +48,18 @@ header p {
     box-shadow: 0 0 30px #00eaff12;
 }
 
+/* COMPACT UPLOAD SECTION */
+
 .upload-box {
     display: block;
     border: 2px dashed #00eaff66;
-    border-radius: 12px;
-    padding: 35px 15px;
+    border-radius: 10px;
+    padding: 16px 12px;
     text-align: center;
-    margin-bottom: 22px;
+    margin-bottom: 18px;
     background: #080f20;
     cursor: pointer;
+    transition: 0.3s;
 }
 
 .upload-box:hover {
@@ -65,19 +68,20 @@ header p {
 }
 
 .upload-icon {
-    font-size: 40px;
-    margin-bottom: 12px;
+    font-size: 27px;
+    margin-bottom: 5px;
 }
 
 .upload-box h3 {
     color: #00eaff;
-    margin-bottom: 10px;
+    font-size: 16px;
+    margin-bottom: 5px;
 }
 
 .upload-box p {
     color: #9baac3;
-    font-size: 13px;
-    margin-top: 6px;
+    font-size: 11px;
+    margin-top: 4px;
 }
 
 #fileInput {
@@ -364,6 +368,7 @@ let mediaURL = null;
 
 let playing = false;
 let animationId = null;
+let isRecording = false;
 
 let columns = 90;
 let rows = 50;
@@ -377,6 +382,19 @@ const CELL_H = 12;
 function stopAnimation() {
     playing = false;
     cancelAnimationFrame(animationId);
+}
+
+
+// UPDATE DOWNLOAD BUTTON
+
+function updateDownloadButton() {
+
+    if (mediaType === "image") {
+        downloadBtn.textContent = "⬇ Download Image";
+    } else if (mediaType === "video") {
+        downloadBtn.textContent = "⬇ Download Video";
+    }
+
 }
 
 
@@ -514,7 +532,7 @@ function renderLoop() {
 
 async function startVideo() {
 
-    if (mediaType !== "video") return;
+    if (mediaType !== "video" || isRecording) return;
 
     try {
 
@@ -543,6 +561,7 @@ async function startVideo() {
             "Press Play to enable video and sound.";
 
     }
+
 }
 
 
@@ -589,6 +608,7 @@ fileInput.addEventListener("change", () => {
     if (file.type.startsWith("video/")) {
 
         mediaType = "video";
+        updateDownloadButton();
 
         video.src = mediaURL;
         video.loop = true;
@@ -608,6 +628,7 @@ fileInput.addEventListener("change", () => {
     } else {
 
         mediaType = "image";
+        updateDownloadButton();
 
         image = new Image();
 
@@ -674,7 +695,7 @@ video.addEventListener("loadeddata", () => {
 
 playBtn.addEventListener("click", async () => {
 
-    if (mediaType !== "video") return;
+    if (mediaType !== "video" || isRecording) return;
 
     try {
 
@@ -707,6 +728,8 @@ playBtn.addEventListener("click", async () => {
 
 pauseBtn.addEventListener("click", () => {
 
+    if (isRecording) return;
+
     video.pause();
 
     stopAnimation();
@@ -725,6 +748,8 @@ pauseBtn.addEventListener("click", () => {
 // RESET BUTTON
 
 resetBtn.addEventListener("click", () => {
+
+    if (isRecording) return;
 
     video.pause();
 
@@ -746,6 +771,8 @@ resetBtn.addEventListener("click", () => {
 // MUTE / UNMUTE
 
 muteBtn.addEventListener("click", () => {
+
+    if (isRecording) return;
 
     video.muted = !video.muted;
 
@@ -783,7 +810,7 @@ volume.addEventListener("input", () => {
 
 video.addEventListener("ended", () => {
 
-    // Safety fallback: restart playback if loop did not handle it.
+    if (isRecording) return;
 
     video.currentTime = 0;
 
@@ -814,9 +841,7 @@ colourMode.addEventListener("change", updateSettings);
 
 // DOWNLOAD ASCII IMAGE
 
-downloadBtn.addEventListener("click", () => {
-
-    if (!mediaType) return;
+function downloadASCIIImage() {
 
     drawASCII();
 
@@ -827,24 +852,156 @@ downloadBtn.addEventListener("click", () => {
 
     link.click();
 
-});
+}
 
 
-// CLEANUP
+// DOWNLOAD ASCII VIDEO
 
-window.addEventListener("beforeunload", () => {
+async function downloadASCIIVideo() {
 
-    stopAnimation();
+    if (isRecording) return;
 
-    video.pause();
+    if (
+        !canvas.captureStream ||
+        typeof MediaRecorder === "undefined"
+    ) {
 
-    if (mediaURL) {
-        URL.revokeObjectURL(mediaURL);
+        statusText.textContent =
+            "Video recording is not supported by this browser.";
+
+        audioStatus.textContent =
+            "Try an updated browser supporting MediaRecorder.";
+
+        return;
     }
 
-});
+    let canvasStream;
+    let sourceStream;
+    let recorder;
+    let combinedStream;
 
-</script>
+    const wasPlaying = !video.paused;
+    const originalMuted = video.muted;
+    const originalLoop = video.loop;
+    const originalTime = video.currentTime;
 
-</body>
-</html>
+    isRecording = true;
+
+    downloadBtn.disabled = true;
+    playBtn.disabled = true;
+    pauseBtn.disabled = true;
+    resetBtn.disabled = true;
+    muteBtn.disabled = true;
+
+    downloadBtn.textContent = "Recording ASCII Video...";
+
+    statusText.textContent =
+        "Preparing your ASCII video download...";
+
+    try {
+
+        video.pause();
+        stopAnimation();
+
+        video.loop = false;
+        video.muted = false;
+
+        // Reset video to the beginning.
+
+        if (video.currentTime !== 0) {
+
+            await new Promise((resolve, reject) => {
+
+                const onSeeked = () => {
+                    cleanup();
+                    resolve();
+                };
+
+                const onError = () => {
+                    cleanup();
+                    reject(new Error("Unable to reset video."));
+                };
+
+                const cleanup = () => {
+                    video.removeEventListener("seeked", onSeeked);
+                    video.removeEventListener("error", onError);
+                };
+
+                video.addEventListener("seeked", onSeeked);
+                video.addEventListener("error", onError);
+
+                video.currentTime = 0;
+
+            });
+
+        }
+
+        drawASCII();
+
+        // Capture ASCII canvas.
+
+        canvasStream = canvas.captureStream(30);
+
+        // Capture original audio when supported.
+
+        let audioTracks = [];
+
+        if (typeof video.captureStream === "function") {
+
+            sourceStream = video.captureStream();
+            audioTracks = sourceStream.getAudioTracks();
+
+        } else if (typeof video.mozCaptureStream === "function") {
+
+            sourceStream = video.mozCaptureStream();
+            audioTracks = sourceStream.getAudioTracks();
+
+        }
+
+        combinedStream = new MediaStream([
+            ...canvasStream.getVideoTracks(),
+            ...audioTracks
+        ]);
+
+        // Choose a supported recording format.
+
+        const supportedTypes = [
+            "video/webm;codecs=vp9,opus",
+            "video/webm;codecs=vp8,opus",
+            "video/webm"
+        ];
+
+        let recorderOptions = {};
+
+        for (const type of supportedTypes) {
+
+            if (MediaRecorder.isTypeSupported(type)) {
+                recorderOptions.mimeType = type;
+                break;
+            }
+
+        }
+
+        recorder = new MediaRecorder(
+            combinedStream,
+            recorderOptions
+        );
+
+        const chunks = [];
+
+        recorder.ondataavailable = event => {
+
+            if (event.data && event.data.size > 0) {
+                chunks.push(event.data);
+            }
+
+        };
+
+        const recordingFinished = new Promise((resolve, reject) => {
+
+            recorder.onstop = () => {
+
+                resolve(
+                    new Blob(chunks, {
+                        type: recorder.mimeType || "video/webm"
+                    })
