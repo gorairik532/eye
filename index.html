@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ascii Pixel | Colourful ASCII Animation</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #050816;
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 25px;
+}
+
+h1 {
+    color: #00e5ff;
+    font-size: 36px;
+    margin-bottom: 10px;
+    text-align: center;
+}
+
+.subtitle {
+    color: #a0abc2;
+    margin-bottom: 30px;
+    text-align: center;
+}
+
+.container {
+    width: 100%;
+    max-width: 1100px;
+    background: #0d1428;
+    border: 1px solid #173b55;
+    border-radius: 15px;
+    padding: 20px;
+    text-align: center;
+    box-shadow: 0 0 25px rgba(0, 229, 255, 0.12);
+}
+
+#asciiCanvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #000;
+    border-radius: 8px;
+}
+
+.controls {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+}
+
+button {
+    background: #00e5ff;
+    color: #050816;
+    border: none;
+    padding: 12px 25px;
+    border-radius: 7px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #8b5cf6;
+    color: white;
+}
+
+.info {
+    color: #a0abc2;
+    margin-top: 20px;
+    font-size: 13px;
+}
+
+footer {
+    margin-top: 30px;
+    color: #78849c;
+    font-size: 13px;
+}
+
+video {
+    display: none;
+}
+</style>
+</head>
+
+<body>
+
+<h1>ASCII PIXEL</h1>
+
+<p class="subtitle">
+    Turning Pixels Into Colourful Characters
+</p>
+
+<div class="container">
+
+    <canvas id="asciiCanvas"></canvas>
+
+    <div class="controls">
+        <button id="playBtn">Play</button>
+        <button id="pauseBtn">Pause</button>
+    </div>
+
+    <p class="info">
+        Powered by HTML, CSS and JavaScript
+    </p>
+
+</div>
+
+<video id="video" muted loop playsinline preload="auto">
+    <source src="eye.mp4" type="video/mp4">
+</video>
+
+<footer>
+    Made with ❤️ | ASCII Pixel Project
+</footer>
+
+<script>
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("asciiCanvas");
+const ctx = canvas.getContext("2d", {
+    alpha: false
+});
+
+const ASCII_CHARS = " .:-=+*#%@";
+const COLS = 110;
+
+let rows = 50;
+let cellW = 8;
+let cellH = 12;
+let animationId = null;
+let playing = false;
+
+function setupCanvas() {
+
+    const width = video.videoWidth;
+    const height = video.videoHeight;
+
+    if (!width || !height) return;
+
+    const fontSize = 10;
+
+    cellW = 8;
+    cellH = 12;
+
+    rows = Math.max(
+        1,
+        Math.round(COLS * height / width * cellW / cellH)
+    );
+
+    canvas.width = COLS * cellW;
+    canvas.height = rows * cellH;
+
+    ctx.font = `bold ${fontSize}px monospace`;
+    ctx.textBaseline = "top";
+}
+
+function renderASCII() {
+
+    if (!playing) return;
+
+    if (video.readyState >= 2) {
+
+        const tempCanvas = document.createElement("canvas");
+
+        tempCanvas.width = COLS;
+        tempCanvas.height = rows;
+
+        const tempCtx = tempCanvas.getContext("2d", {
+            willReadFrequently: true
+        });
+
+        tempCtx.drawImage(
+            video,
+            0,
+            0,
+            COLS,
+            rows
+        );
+
+        const imageData = tempCtx.getImageData(
+            0,
+            0,
+            COLS,
+            rows
+        );
+
+        const pixels = imageData.data;
+
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        for (let y = 0; y < rows; y++) {
+
+            for (let x = 0; x < COLS; x++) {
+
+                const index = (y * COLS + x) * 4;
+
+                const r = pixels[index];
+                const g = pixels[index + 1];
+                const b = pixels[index + 2];
+
+                const brightness =
+                    0.299 * r +
+                    0.587 * g +
+                    0.114 * b;
+
+                const charIndex = Math.floor(
+                    brightness / 255 *
+                    (ASCII_CHARS.length - 1)
+                );
+
+                const character = ASCII_CHARS[charIndex];
+
+                if (character !== " ") {
+
+                    ctx.fillStyle = `rgb(${r},${g},${b})`;
+
+                    ctx.fillText(
+                        character,
+                        x * cellW,
+                        y * cellH
+                    );
+                }
+            }
+        }
+    }
+
+    animationId = requestAnimationFrame(renderASCII);
+}
+
+document.getElementById("playBtn").addEventListener("click", async () => {
+
+    if (!video.videoWidth) {
+        await new Promise(resolve => {
+            video.addEventListener("loadedmetadata", resolve, {
+                once: true
+            });
+        });
+        setupCanvas();
+    }
+
+    try {
+        await video.play();
+        playing = true;
+
+        cancelAnimationFrame(animationId);
+        renderASCII();
+
+    } catch (error) {
+        console.error("Video playback failed:", error);
+    }
+});
+
+document.getElementById("pauseBtn").addEventListener("click", () => {
+
+    video.pause();
+    playing = false;
+
+    cancelAnimationFrame(animationId);
+});
+
+video.addEventListener("error", () => {
+    console.error("Could not load eye.mp4. Check the video filename and path.");
+});
+
+</script>
+
+</body>
+</html>
