@@ -325,7 +325,12 @@ video {
 </main>
 
 <video id="video" playsinline preload="metadata"></video>
-
+<video id="video" muted loop playsinline></video>
+    video.muted = true;
+video.loop = true;
+video.play().catch(error => {
+    console.log("Automatic playback was blocked:", error);
+});
 <footer>
     Made with ❤️ | ASCII PIXEL
     <br><br>
